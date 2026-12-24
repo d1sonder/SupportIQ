@@ -1,0 +1,23 @@
+name: SupportIQ
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run Ruff and pytest with PostgreSQL
+        run: docker compose --profile test run --build --rm test
+      - name: Start the application on an empty database
+        run: docker compose up --build --wait
+      - name: Check migrations and readiness
+        run: |
+          docker compose exec -T app alembic check
+          curl --fail http://127.0.0.1:8000/health/ready
+      - name: Stop test services
+        if: always()
+        run: docker compose --profile test down

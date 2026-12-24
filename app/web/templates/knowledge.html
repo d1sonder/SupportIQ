@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}База знаний{% endblock %}
+{% block content %}
+<div class="line wrap">
+  <h1>База знаний</h1>
+  <span class="muted">{{'Найдено' if q else 'Разделов'}} · {{hits|length}}</span>
+</div>
+<form class="line kb-search" role="search">
+  <div class="find">{{icon('search')}}
+    <input class="form-control" type="search" placeholder="Например, код 401 или импорт CSV"
+           aria-label="Поиск" name="q" value="{{q}}" maxlength="500">
+  </div>
+  <button class="btn btn-primary">Найти</button>
+  <a href="/knowledge">Сбросить</a>
+</form>
+{% if hits %}
+<div class="kb-layout">
+  <nav class="sheet kb-list" aria-label="Разделы базы знаний" id="sections">
+    {% for h in hits %}
+      {% if loop.changed(h.title) %}<h2>{{h.title}}</h2>{% endif %}
+      <a class="kb-item {{'active' if current.id==h.id}}" href="?q={{q|urlencode}}&selected={{h.id}}#article"
+         {% if current.id==h.id %}aria-current="page"{% endif %}>{{h.heading}}</a>
+    {% endfor %}
+  </nav>
+  <article class="sheet pad" id="article" tabindex="-1">
+    <small>{{current.kind}} · Орбита {{current.version}}</small>
+    <h2>{{current.title}}</h2>
+    <h3>{{current.heading}}</h3>
+    <p class="prose">{{current.body}}</p>
+    <div class="line wrap"><small>Редакция {{current.digest[:10]}}</small>
+      <a class="d-lg-none ms-auto" href="#sections">К разделам</a>
+    </div>
+  </article>
+</div>
+{% else %}
+<div class="sheet empty">Подходящих разделов нет. Попробуйте код ошибки или название функции.</div>
+{% endif %}
+{% endblock %}

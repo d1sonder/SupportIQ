@@ -1,0 +1,137 @@
+{% extends "ticket.html" %}
+{% block assistant %}
+  {% if busy %}
+    <p role="status">Анализ выполняется. Дождитесь результата или завершите зависший запуск по таймауту.</p>
+    <form data-api="{{ url }}/analyses/expire">
+      <a href="" class="btn btn-light">Обновить</a>
+      <button class="btn btn-light">Завершить по таймауту</button>
+    </form>
+  {% elif not closed %}
+    {% if not t.latest %}
+      <p class="muted">
+        Помощник предложит приоритет, найдёт материалы и подготовит черновик. Решение останется за вами.
+      </p>
+    {% endif %}
+    <form data-api="{{ url }}/analyses">
+      <button class="btn {{'btn-light' if t.latest else 'btn-primary'}}">
+        {{ icon("ai") }} {{'Повторить анализ' if t.latest else 'Запустить анализ'}}
+      </button>
+      {% if mode=='local' %}
+        <small class="analysis-status" role="status">Идёт анализ. При первом запуске загрузка Qwen в память может занять больше времени.</small>
+      {% endif %}
+    </form>
+  {% endif %}
+  {% for run in t.analyses %}
+    {% set active = run.review=='pending' and not busy %}
+    {% set result = run.result %}
+    <details class="attempt" {{'open' if active or loop.first}}>
+      <summary>
+        №{{ run.id }} · {{ {'succeeded':'Анализ готов','failed':'Ошибка','running':'Анализируется'}[run.status] }}
+        {{ {'accepted':'· Подтверждено','edited':'· С правкой','rejected':'· Отклонено','superseded':'· Заменено','pending':'· На проверке'}.get(run.review,'') }}
+      </summary>
+      <div class="stack">
+        <small>{{ run.mode|upper }} · {{ run.strategy }} · {{ run.model }} · {{ run.prompt }} {{ '· %.1f мс'|format(run.duration_ms) if run.duration_ms!=none}}</small>
+        {% if run.error %}<p role="alert">{{ run.error }}</p>{% endif %}
+        {% if result %}
+          <div>
+            <h3>Сводка обращения</h3>
+            <p class="prose">{{ result.summary }}</p>
+          </div>
+          <div>
+            <h3>{{ categories[result.category] }} · {{ priorities[result.priority] }} приоритет</h3>
+            {{ result.priority_reason }}
+          </div>
+          {% if result.hypotheses %}
+            <div>
+              <h3>Гипотезы</h3>
+              {% for h in result.hypotheses %}
+                <p>
+                  {{ h.text }}
+                  {% for s in run.sources if s.id in h.source_ids %}
+                    <a href="#src-{{ run.id }}-{{ s.rank }}">[{{ s.rank }}]</a>
+                  {% endfor %}
+                </p>
+              {% endfor %}
+            </div>
+          {% endif %}
+          {% if result.action!='draft' %}
+            <p class="hint">
+              Недостаточно сведений. Рекомендуется ручной разбор.{{' Можно задать уточняющие вопросы.' if result.action=='clarify'}}
+            </p>
+          {% endif %}
+          {% if result.questions and result.action!='clarify' %}
+            <div>
+              <h3>Что уточнить</h3>
+              {{ result.questions|join(" ") }}
+            </div>
+          {% endif %}
+          <div>
+            <h3>Найденные материалы · {{ run.sources|length }}</h3>
+            {% for s in run.sources %}
+              <details id="src-{{ run.id }}-{{ s.rank }}" class="source">
+                <summary>
+                  [{{ s.rank }}] {{ s.title }}<small>{{ s.heading }}</small>
+                </summary>
+                <div class="verified">
+                  <small>{{ s.kind }} · Орбита {{ s.version }} · Оценка {{ s.score }}</small>
+                  <p class="prose">{{ s.body }}</p>
+                </div>
+              </details>
+            {% else %}
+              <small>Подходящих разделов нет</small>
+            {% endfor %}
+          </div>
+          {% if result.draft %}
+            <div>
+              Источники ответа
+              {% for s in run.sources if s.id in result.source_ids %}
+                <a href="#src-{{ run.id }}-{{ s.rank }}">[{{ s.rank }}]</a>
+              {% else %}
+                · нет
+              {% endfor %}
+            </div>
+            {% if active %}
+              <form data-api="{{ url }}/analyses/{{ run.id }}/review"
+                    class="stack review">
+                <label>
+                  Черновик ответа<textarea name="reply" class="form-control" rows="7" required maxlength="6000">{{result.draft}}</textarea>
+                </label>
+                <small>Сверьте ответ с источником. Клиенту ничего не отправляется.</small>
+                <button name="action" value="accept" class="btn btn-primary">Подтвердить ответ</button>
+              </form>
+            {% else %}
+              <div>
+                <h3>Исходный черновик</h3>
+                <p class="prose">{{ result.draft }}</p>
+              </div>
+            {% endif %}
+          {% endif %}
+          {% if active %}
+            <details>
+              <summary>Отклонить предложение</summary>
+              <form data-api="{{ url }}/analyses/{{ run.id }}/review" class="stack">
+                <label>
+                  Причина отказа
+                  <input name="reason" class="form-control" required>
+                </label>
+                <button name="action" value="reject" class="btn btn-light">Отклонить</button>
+              </form>
+            </details>
+          {% endif %}
+        {% endif %}
+        {% if run.steps %}
+          <details>
+            <summary>Журнал инструментов</summary>
+            {% for step in run.steps %}
+              <p>
+                {{ step.tool }} · {{'Разрешено' if step.allowed else 'Отказ'}} · {{ step.ids|join(", ") }} · {{ step.ms }} мс {{ step.error or '' }}
+              </p>
+            {% endfor %}
+          </details>
+        {% endif %}
+      </div>
+    </details>
+  {% else %}
+    {% if closed %}Заявка завершена. Анализ не проводился.{% endif %}
+  {% endfor %}
+{% endblock %}

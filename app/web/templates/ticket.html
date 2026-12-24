@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Заявка #{{ t.id }}{% endblock %}
+{% block content %}
+  {% set url = '/tickets/'~t.id %}
+  {% set closed = t.status=='resolved' %}
+  {% set busy = t.latest and t.latest.status=='running' %}
+  <div class="line wrap">
+    <a href="{{ back }}">{{ icon("back") }} К очереди</a><b class="muted">#{{ t.id }}</b>{{ badge(t) }}
+    {% if not busy %}
+      <form class="ms-auto line wrap" data-api="{{ url }}" data-method="PATCH">
+        {% if closed %}
+          <input name="reason"
+                 class="form-control"
+                 required
+                 placeholder="Причина возврата"
+                 aria-label="Причина возврата">
+          <button name="status" value="in_progress" class="btn btn-light">Вернуть в работу</button>
+        {% elif t.status=='new' %}
+          <button name="status" value="in_progress" class="btn btn-light">Взять в работу</button>
+        {% elif t.answered and not t.analyses|selectattr('review','equalto','pending')|list %}
+          <button name="status" value="resolved" class="btn btn-primary">
+            {{ icon("check") }} Завершить заявку
+          </button>
+        {% endif %}
+      </form>
+    {% endif %}
+  </div>
+  <h1 data-version="{{ t.version }}">{{ t.subject }}</h1>
+  <div class="panes">
+    <div class="stack">
+      <section class="sheet pad">
+        <div class="line">
+          <h2>Обращение</h2>
+          <time class="ms-auto" datetime="{{ t.created_at.isoformat() }}"></time>
+        </div>
+        {% if t.requester %}
+          <div class="requester">
+            <span class="muted">Отправитель</span> <b>{{ t.requester }}</b>
+          </div>
+        {% endif %}
+        <p class="prose">{{ t.description }}</p>
+        <div class="meta">
+          Орбита {{ t.product_version }} · {{ t.assignee or 'Не назначен' }}{{' · Демо' if t.synthetic}}
+        </div>
+        {% set p = t.priority or t.proposed_priority %}
+        {% set c = t.category or t.proposed_category %}
+        <div class="line wrap">
+          <b>{{ categories.get(c,'Без категории') }}{{' · Предварительно' if c and not t.category}}</b><span class="priority {{ p }}">{{ priorities.get(p,'Нет приоритета') }}{{' · Предварительно' if p and not t.priority}}</span>
+        </div>
+        {% if not (closed or busy) %}
+          <details>
+            <summary>Изменить атрибуты</summary>
+            <form data-api="{{ url }}" data-method="PATCH" class="stack">
+              <label>
+                Исполнитель
+                <input name="assignee" class="form-control" value="{{ t.assignee or '' }}">
+              </label>
+              {{ menu('category',categories,t.category,'Категория') }}
+              {{ menu('priority',priorities,t.priority,'Приоритет') }}
+              <button class="btn btn-light">Сохранить атрибуты</button>
+            </form>
+          </details>
+        {% endif %}
+      </section>
+      {% for d in t.decisions %}
+        <section class="sheet pad">
+          <h2>
+            {{{'accepted':'Ответ подтверждён','edited':'Ответ с правкой','rejected':'Отклонено','manual':'Ручной ответ'}[d.kind]}}
+          </h2>
+          <p class="prose">{{ d.reply or d.reason }}</p>
+          <small>{{ d.actor }} · Цикл {{ d.cycle }} {{'· Анализ №'~d.run_id if d.run_id}}</small>
+        </section>
+      {% endfor %}
+      <section class="sheet pad">
+        <h2>История заявки</h2>
+        <ol class="timeline">
+          {% for e in t.events|reverse %}
+            <li>
+              {{ e.message }}<small>{{ e.actor }} · <time datetime="{{ e.created_at.isoformat() }}"></time></small>
+            </li>
+          {% endfor %}
+        </ol>
+      </section>
+    </div>
+    <div class="stack">
+      <section class="sheet pad">
+        <h2>{{ icon("ai") }} Помощник</h2>
+        {% block assistant scoped %}{% endblock %}
+      </section>
+      {% if not (closed or busy) %}
+        <details class="sheet pad" id="manual">
+          <summary>Ответить вручную</summary>
+          <form data-api="{{ url }}/replies" class="stack">
+            <label>
+              Ручной ответ<textarea class="form-control" rows="6" name="reply" required maxlength="6000"></textarea>
+            </label>
+            <small>Сохранение заменяет ожидающую проверку. Отправки нет.</small>
+            <button class="btn btn-primary">Сохранить ответ</button>
+          </form>
+        </details>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

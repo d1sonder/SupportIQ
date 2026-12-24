@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Метрики{% endblock %}
+{% block content %}
+  <h1>Метрики очереди</h1>
+  <div class="line wrap">
+    Последние {{ m.days }} дн.
+    {% for n in [7,30,90] %}<a class="btn btn-light" href="?days={{ n }}">{{ n }} дн.</a>{% endfor %}
+  </div>
+  <div class="panes">
+    <div class="stack">
+      <section class="sheet pad">
+        <h2>До первого ответа</h2>
+        <p>{{ '%.1f мин'|format(m.first_seconds/60) if m.replies else 'Пока нет данных'}}</p>
+        <small>Медиана · {{ m.replies }} заявок, созданных за период с сохранённым ответом</small>
+      </section>
+      <section class="sheet pad">
+        <h2>Проверка сотрудником</h2>
+        {% for k,v in [('accepted','Без изменений'),('edited','С правкой'),('rejected','Отклонено')] %}
+          <div class="line">
+            {{ v }}<b class="ms-auto">{{ '%.1f %%'|format(m.shares[k]*100) if m.reviews else 'Пока нет данных'}}</b>
+          </div>
+        {% endfor %}
+        <small>Из {{ m.reviews }} принятых решений по анализам за период</small>
+      </section>
+    </div>
+    <section class="sheet pad">
+      <h2>Помощник</h2>
+      <p>Медиана времени · {{ '%.1f мс'|format(m.median_ms) if m.latencies else 'Пока нет данных'}}</p>
+      <p>
+        Расходы · {{ m.cost_usd|string~' USD' if m.cost_usd!=none else ('н/д' if m.runs else 'Пока нет данных') }}
+      </p>
+      <small>Завершённых попыток {{ m.runs }}, с измеренным временем {{ m.latencies }}. Включены ошибки и демоданные. Эксперименты из CLI сюда не входят.</small>
+    </section>
+  </div>
+{% endblock %}

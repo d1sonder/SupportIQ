@@ -1,0 +1,47 @@
+{% extends "portal.html" %}
+{% block title %}{{'Регистрация' if register else 'Вход'}}{% endblock %}
+{% block content %}
+<main class="auth-page">
+  <div class="auth-panel">
+    <div class="auth-cover">
+      {{brand()}}
+      <img class="auth-art" src="/static/letter.svg" alt="" width="336" height="270">
+      <div class="auth-caption">Поддержка «Орбиты»</div>
+    </div>
+    <section class="auth-content">
+      <h1>{{'Создать аккаунт' if register else 'Вход в SupportIQ'}}</h1>
+      <p class="intro">{{'Придумайте логин и пароль для обращения в поддержку.' if register else 'Введите логин и пароль, чтобы продолжить.'}}</p>
+      <form class="stack" id="auth" method="post" data-api="/auth/{{'register' if register else 'login'}}">
+        <div>
+          <label for="username">Логин</label>
+          <input class="form-control" id="username" name="username" autocomplete="username"
+                 autocapitalize="none" spellcheck="false" required minlength="3" maxlength="32"
+                 {% if register %}pattern="[А-Яа-яЁёA-Za-z0-9._\-]{3,32}" aria-describedby="login-help"{% endif %}>
+          {% if register %}<small id="login-help">3–32 символа. Русские и латинские буквы, цифры, точка, дефис или подчёркивание.</small>{% endif %}
+        </div>
+        <div>
+          <label for="password">Пароль</label>
+          <div class="password-field">
+            <input class="form-control" id="password" name="password" type="password" required maxlength="128"
+                   autocomplete="{{'new-password' if register else 'current-password'}}"
+                   {% if register %}minlength="8" aria-describedby="password-help"{% endif %}>
+            <button type="button" class="btn" aria-label="Показать пароль" aria-controls="password" id="show-password">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/>
+                <path class="eye-slash" d="M3 3l18 18"/>
+              </svg>
+            </button>
+          </div>
+          {% if register %}<small id="password-help">Не менее 8 символов.</small>{% endif %}
+        </div>
+        <div role="alert"></div>
+        <button class="btn btn-primary" type="submit">{{'Зарегистрироваться' if register else 'Войти'}}</button>
+      </form>
+      <p class="auth-switch">
+        {% if register %}Уже есть аккаунт? <a href="/login">Войти</a>
+        {% else %}Нет аккаунта? <a href="/register">Зарегистрироваться</a>{% endif %}
+      </p>
+    </section>
+  </div>
+</main>
+{% endblock %}

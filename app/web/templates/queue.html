@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="line">
+    <h1>Очередь заявок</h1>
+    <span class="muted">Найдено {{ total }}</span>
+  </div>
+  <div class="stats">
+    {% for k,name,path,i in [('all','Всего','/','queue'),('pending','На проверке','/?pending=true','clock'),('high','Высокий приоритет','/?priority=high','high')] %}
+      <a href="{{ path }}"
+         class="{{ k }} {{'chosen' if (k=='pending' and f.pending) or (k=='high' and f.priority=='high') or (k=='all' and not f.pending and not f.priority)}}">{{ icon(i) }}{{ name }} <b>{{ counts[k] }}</b></a>
+    {% endfor %}
+  </div>
+  <section class="sheet">
+    <form method="get" class="toolbar" id="filters">
+      {% if f.pending!=none %}
+        <input type="hidden"
+               name="pending"
+               value="{{'true' if f.pending else 'false'}}">
+      {% endif %}
+      <div class="find">
+        {{ icon("search") }}
+        <input type="search"
+               class="form-control"
+               name="q"
+               value="{{ f.q }}"
+               aria-label="Поиск"
+               placeholder="Поиск по номеру или тексту">
+      </div>
+      <button class="btn btn-light">Найти</button>
+      <button type="button"
+              class="btn btn-light"
+              data-bs-toggle="collapse"
+              data-bs-target="#options"
+              aria-controls="options">
+        {{ icon("filter") }} Фильтры{{' •' if f.category or f.priority or f.status or f.sort!='recent'}}
+      </button>
+      <a href="/" class="reset">Сбросить</a>
+      <div class="collapse w-100" id="options">
+        <div class="line wrap">
+          {{ menu('status',states,f.status,'Статус') }}
+          {{ menu('priority',priorities,f.priority,'Приоритет') }}
+          {{ menu('category',categories,f.category,'Категория') }}
+          {{ menu('sort',{'recent':'По обновлению','oldest':'Сначала старые','number':'По номеру','priority':'По приоритету'},f.sort,'Сортировка') }}
+          <button class="btn btn-primary align-self-end">Применить</button>
+        </div>
+      </div>
+    </form>
+    <div class="list">
+      <div class="ticket-row heading">
+        <span>Номер</span><span>Тема</span><span>Приоритет</span><span>Статус</span><span>Исполнитель</span><span>Обновлено</span>
+      </div>
+      {% for t in items %}
+        {% set p = t.priority or t.proposed_priority %}
+        {% set c = t.category or t.proposed_category %}
+        <a class="ticket-row"
+           href="/tickets/{{ t.id }}?back={{('/?'~request.url.query)|urlencode}}">
+          <span class="number">#{{ t.id }}</span><span class="topic">{{ t.subject }}<small>
+            {% if t.requester %}{{ t.requester }} ·{% endif %}
+            {{ categories.get(c,'Без категории') }}{{' · Предварительно' if c and not t.category}}
+            {% if t.pending %}<span class="waiting">На проверке</span>{% endif %}
+          </small></span>
+          <span class="priority {{ p }}">{{ priorities.get(p,'—') }}
+            {% if p and not t.priority %}<small>Предварительно</small>{% endif %}
+          </span>
+          <span>{{ badge(t) }}</span>
+          <span class="owner">
+            {% if t.assignee %}
+              <span class="avatar">{{ t.assignee[0] }}</span>{{ t.assignee }}
+            {% else %}
+              Не назначен
+            {% endif %}
+          </span>
+          <time datetime="{{ t.updated_at.isoformat() }}">{{ t.updated_at.strftime("%d.%m %H:%M") }}</time>
+        </a>
+      {% else %}
+        <div class="empty">
+          Заявок не найдено. <a href="/">Сбросить фильтры</a>
+        </div>
+      {% endfor %}
+    </div>
+    <div class="pages">
+      {% if f.page>1 %}
+        <a href="{{ request.url.include_query_params(page=f.page-1).path }}?{{ request.url.include_query_params(page=f.page-1).query }}">Назад</a>
+      {% endif %}
+      Страница {{ f.page }} из {{[1,(total+f.size-1)//f.size]|max}}
+      {% if f.page*f.size<total %}
+        <a href="/?{{ request.url.include_query_params(page=f.page+1).query }}">Далее {{ icon("next") }}</a>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}
